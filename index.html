@@ -894,7 +894,9 @@ function vEdit() {
 function vAdmin() {
   const A = S.admin;
   const com = A ? A.filter(x => x.role === 'comerciante') : [], prov = A ? A.filter(x => x.role === 'proveedor') : [];
-  const list = S.adminTab === 'comerciantes' ? com : prov;
+  const nrm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const aq = nrm(S.asearch), all = S.adminTab === 'comerciantes' ? com : prov;
+  const list = aq ? all.filter(m => nrm([m.name, m.cuit, fmtCuit(m.cuit), m.phone, m.email, m.category].join(' ')).indexOf(aq) >= 0) : all;
   return header({ title: 'Admin', logout: true }) + `<div class="app-container animate-fadeIn"><div data-vgs-trial></div>
     <div class="text-center mb-4 mt-2"><div class="text-2xl font-black text-gray-900">Panel de Administración</div><div class="text-sm text-gray-500">Gestión de usuarios · Soporte VentiunGo</div></div>
     <button class="btn-secondary mb-4" data-act="subPlans">💳 Precios y links de pago</button>
@@ -906,8 +908,11 @@ function vAdmin() {
       <button class="admin-tab ${S.adminTab === 'comerciantes' ? 'active' : ''}" data-tab="comerciantes">🏪 Comercios (${com.length})</button>
       <button class="admin-tab ${S.adminTab === 'proveedores' ? 'active' : ''}" data-tab="proveedores">🚚 Proveedores (${prov.length})</button>
     </div>
+    ${A && all.length ? `<label class="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3 mb-2"><span aria-hidden="true">🔍</span><input id="asearch" type="search" class="flex-1 min-w-0 py-3 bg-transparent outline-none text-sm" placeholder="Buscar por nombre, CUIT o teléfono…" value="${esc(S.asearch || '')}" autocomplete="off" aria-label="Buscar cuentas"></label>
+    <div class="text-xs text-gray-500 mb-3">${aq ? (list.length ? list.length + ' de ' + all.length : 'No hay ' + S.adminTab + ' con “' + esc(S.asearch) + '”') : all.length + ' ' + S.adminTab}</div>` : ''}
     ${!A ? `<div class="text-center py-8 text-gray-400">Cargando...</div>`
-      : !list.length ? `<div class="text-center py-8 text-gray-400"><div class="text-3xl mb-2">📭</div>No hay ${S.adminTab} registrados</div>`
+      : !all.length ? `<div class="text-center py-8 text-gray-400"><div class="text-3xl mb-2">📭</div>No hay ${S.adminTab} registrados</div>`
+      : !list.length ? ''
       : `<div class="space-y-2">${list.map(m => `<div class="card-app flex items-center gap-3" style="padding:.75rem 1rem">${avatar(m, 'w-10 h-10 text-base')}
           <div class="flex-1 min-w-0"><div class="font-semibold text-gray-900 text-sm truncate">${esc(m.name)}</div><div class="text-xs text-gray-500">${esc(fmtCuit(m.cuit))} · ${esc(m.phone || '')}</div><div class="mt-0.5 flex items-center gap-2">${S.subs ? VGSubs.badge(S.subs['rp-' + m.cuit]) : ''}<button class="text-xs text-verde-pro font-semibold bg-transparent border-none cursor-pointer" data-act="subAdm" data-cuit="${esc(m.cuit)}">💳 Suscripción</button></div></div>
           <div class="flex flex-col items-end gap-1">
@@ -1236,6 +1241,12 @@ document.addEventListener('input', e => {
     const pos = e.target.selectionStart;
     render();
     const s = $('#search'); s.focus(); try { s.setSelectionRange(pos, pos); } catch (x) {}
+  }
+  if (e.target.id === 'asearch') {
+    S.asearch = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const s = $('#asearch'); if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (x) {} }
   }
   if (e.target.id === 'ePass') { const w = $('#eOldWrap'); if (w) w.hidden = !e.target.value; }
 });
